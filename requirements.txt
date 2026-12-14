@@ -7,9 +7,12 @@ sqlalchemy
 psycopg[binary]
 alembic
 redis
+chromadb
 qdrant-client
 langchain-text-splitters
 sentence-transformers
+transformers
+torch
 
 python-dotenv
 httpx

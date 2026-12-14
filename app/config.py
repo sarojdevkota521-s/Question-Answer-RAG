@@ -27,16 +27,17 @@ class Settings(BaseSettings):
     # Paths
     DOCUMENTS_DIR: Path = Path("documents")
     STORAGE_DIR: Path = Path("storage")
+    CHROMA_PERSIST_DIR: Path = Path("storage/chroma")
 
     # Embeddings & Vector Store (CPU-compatible, free/open models)
-    EMBEDDING_MODEL: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    EMBEDDING_MODEL: str = "intfloat/multilingual-e5-small"
     EMBEDDING_DIMENSION: int = 384
     EMBEDDING_DEVICE: str = "cpu"
     COLLECTION_NAME: str = "documents"
 
     # Chunking & Retrieval
     CHUNK_SIZE: int = 500
-    CHUNK_OVERLAP: int = 100
+    CHUNK_OVERLAP: int = 80
     TOP_K: int = 5
 
     # External / Optional Services (no hardcoded secrets)
@@ -66,6 +67,13 @@ class Settings(BaseSettings):
         if self.STORAGE_DIR.is_absolute():
             return self.STORAGE_DIR
         return BASE_DIR / self.STORAGE_DIR
+
+    @property
+    def resolved_chroma_dir(self) -> Path:
+        """Return an absolute path to the persistent ChromaDB directory."""
+        if self.CHROMA_PERSIST_DIR.is_absolute():
+            return self.CHROMA_PERSIST_DIR
+        return BASE_DIR / self.CHROMA_PERSIST_DIR
 
 
 @lru_cache
