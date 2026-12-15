@@ -10,6 +10,8 @@ redis
 chromadb
 qdrant-client
 langchain-text-splitters
+google-genai
+groq
 sentence-transformers
 transformers
 torch
