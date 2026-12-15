@@ -108,22 +108,31 @@ class VectorStore:
         self,
         query_embedding: list[float],
         top_k: int = 5,
+        language: LanguageCode | None = None,
     ) -> list[RetrievedChunk]:
         """Return top-k most similar chunks ordered by descending cosine similarity."""
         if top_k <= 0:
             return []
 
         collection = self.ensure_collection()
-        total = collection.count()
+        if language is not None:
+            matching = collection.get(where={"language": language}, include=[])
+            total = len(matching.get("ids") or [])
+        else:
+            total = collection.count()
         if total == 0:
             return []
 
         n_results = min(top_k, total)
-        raw: Any = collection.query(
-            query_embeddings=[query_embedding],
-            n_results=n_results,
-            include=["documents", "metadatas", "distances"],
-        )
+        query_kwargs: dict[str, Any] = {
+            "query_embeddings": [query_embedding],
+            "n_results": n_results,
+            "include": ["documents", "metadatas", "distances"],
+        }
+        if language is not None:
+            query_kwargs["where"] = {"language": language}
+
+        raw: Any = collection.query(**query_kwargs)
 
         ids = (raw.get("ids") or [[]])[0]
         documents = (raw.get("documents") or [[]])[0]

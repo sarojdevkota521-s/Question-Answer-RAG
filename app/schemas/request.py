@@ -1,8 +1,6 @@
 """API request schemas for the Tavor Trail Gear RAG service."""
 
-from typing import Literal
-
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class QuestionRequest(BaseModel):
@@ -14,16 +12,15 @@ class QuestionRequest(BaseModel):
         max_length=2000,
         description="Customer question in English or Hebrew.",
     )
-    language: Literal["en", "he", "auto"] = Field(
-        default="auto",
-        description="Preferred response language, or 'auto' to match the question.",
-    )
-    top_k: int | None = Field(
-        default=None,
-        ge=1,
-        le=20,
-        description="Optional override for the number of retrieved chunks.",
-    )
+
+    @field_validator("question")
+    @classmethod
+    def question_must_not_be_blank(cls, value: str) -> str:
+        """Ensure question contains non-whitespace characters."""
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Question must not be blank.")
+        return cleaned
 
 
 class IngestRequest(BaseModel):

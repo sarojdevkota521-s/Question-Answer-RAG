@@ -36,8 +36,8 @@ class Settings(BaseSettings):
     COLLECTION_NAME: str = "documents"
 
     # Chunking & Retrieval
-    CHUNK_SIZE: int = 500
-    CHUNK_OVERLAP: int = 80
+    CHUNK_SIZE: int = 200
+    CHUNK_OVERLAP: int = 30
     TOP_K: int = 5
 
     # External / Optional Services (no hardcoded secrets)
@@ -51,8 +51,8 @@ class Settings(BaseSettings):
     GOOGLE_API_KEY: SecretStr | None = None
     GROQ_API_KEY: SecretStr | None = None
     OPENAI_API_KEY: SecretStr | None = None
-    LLM_PROVIDER: str = "groq"
-    LLM_MODEL: str = "llama-3.1-8b-instant"
+    LLM_PROVIDER: str = "gemini"
+    LLM_MODEL: str = "gemini-3.5-flash-lite"
 
     @property
     def resolved_documents_dir(self) -> Path:

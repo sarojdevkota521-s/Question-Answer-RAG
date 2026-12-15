@@ -2,30 +2,23 @@
 
 from pydantic import BaseModel, Field
 
-from app.schemas.document import LanguageCode
-
 
 class SourceReference(BaseModel):
     """Citation to a retrieved Markdown chunk supporting an answer."""
 
-    source_document: str
-    language: LanguageCode
-    section_heading: str | None = None
-    score: float
-    excerpt: str | None = None
+    document: str
+    passage: str
 
 
 class AnswerResponse(BaseModel):
     """Structured answer returned to the customer."""
 
-    question: str
     answer: str
     answerable: bool = Field(
         ...,
         description="True when the knowledge base supports answering the question.",
     )
-    language: LanguageCode = Field(default="unknown")
-    sources: list[SourceReference] = Field(default_factory=list)
+    sources: list[SourceReference] = Field(default_factory=list, max_length=5)
 
 
 class IngestResponse(BaseModel):

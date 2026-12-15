@@ -1,25 +1,53 @@
 """FastAPI application entrypoint for the Tavor Trail Gear bilingual RAG API."""
 
 from contextlib import asynccontextmanager
+from functools import lru_cache
 
 from fastapi import Depends, FastAPI, HTTPException, status
 
 from app.config import Settings, get_settings
-from app.schemas import (
-    AnswerResponse,
-    HealthResponse,
-    IngestRequest,
-    IngestResponse,
-    QuestionRequest,
+from app.ingest import ingest_documents
+from app.schemas import AnswerResponse, HealthResponse, QuestionRequest
+from app.services import (
+    AnswerService,
+    DocumentLoader,
+    EmbeddingService,
+    RetrievalService,
+    VectorStore,
 )
-from app.services import DocumentLoader
+
+
+@lru_cache
+def get_vector_store() -> VectorStore:
+    """Return a cached VectorStore instance."""
+    return VectorStore(get_settings())
+
+
+@lru_cache
+def get_retrieval_service() -> RetrievalService:
+    """Return a cached RetrievalService instance."""
+    settings = get_settings()
+    return RetrievalService(
+        settings=settings,
+        embedding_service=EmbeddingService(settings),
+        vector_store=get_vector_store(),
+    )
+
+
+@lru_cache
+def get_answer_service() -> AnswerService:
+    """Return a cached AnswerService instance."""
+    return AnswerService(get_settings())
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Initialize required local directories on application startup."""
+    """Initialize storage and ensure documents are indexed on startup."""
     settings = get_settings()
     settings.resolved_storage_dir.mkdir(parents=True, exist_ok=True)
+    vector_store = get_vector_store()
+    if vector_store.count() == 0 and DocumentLoader(settings).list_markdown_files():
+        ingest_documents(settings)
     yield
 
 
@@ -59,34 +87,23 @@ def create_app() -> FastAPI:
             collection_name=cfg.COLLECTION_NAME,
         )
 
-    @application.post(
-        "/api/v1/ingest",
-        response_model=IngestResponse,
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        tags=["rag"],
-    )
-    def ingest_documents(_: IngestRequest) -> IngestResponse:
-        """Placeholder endpoint for loading, chunking, embedding, and indexing documents."""
-        raise HTTPException(
-            status_code=status.HTTP_501_NOT_IMPLEMENTED,
-            detail="Document ingestion pipeline is not implemented yet.",
-        )
-
-    @application.post(
-        "/api/v1/ask",
-        response_model=AnswerResponse,
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        tags=["rag"],
-    )
-    def ask_question(_: QuestionRequest) -> AnswerResponse:
-        """Placeholder endpoint for answering bilingual customer questions."""
-        raise HTTPException(
-            status_code=status.HTTP_501_NOT_IMPLEMENTED,
-            detail="Question-answering RAG pipeline is not implemented yet.",
-        )
+    @application.post("/ask", response_model=AnswerResponse, tags=["rag"])
+    def ask_question(
+        payload: QuestionRequest,
+        retrieval_service: RetrievalService = Depends(get_retrieval_service),
+        answer_service: AnswerService = Depends(get_answer_service),
+    ) -> AnswerResponse:
+        """Answer a customer question in English or Hebrew from indexed documents."""
+        try:
+            retrieved_chunks = retrieval_service.retrieve(payload.question)
+            return answer_service.generate_answer(payload.question, retrieved_chunks)
+        except RuntimeError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=str(exc),
+            ) from exc
 
     return application
 
 
 app = create_app()
-
